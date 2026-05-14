@@ -1,11 +1,11 @@
 # ─── Stage 1: Dependencies ───────────────────────────────────
-FROM node:22-alpine AS deps
+FROM node:26-alpine AS deps
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --only=production && npm cache clean --force
 
 # ─── Stage 2: Development (used by docker-compose) ──────────
-FROM node:22-alpine AS development
+FROM node:26-alpine AS development
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -14,7 +14,7 @@ EXPOSE 4000
 CMD ["npm", "run", "dev"]
 
 # ─── Stage 3: Production ────────────────────────────────────
-FROM node:22-alpine AS production
+FROM node:26-alpine AS production
 
 # Security: run as non-root
 RUN addgroup -g 1001 -S nodejs && \
