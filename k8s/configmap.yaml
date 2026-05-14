@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: ai-app
+data:
+  NODE_ENV: "production"
+  AI_PROVIDER: "gemini"
+  RATE_LIMIT_FREE: "20"
+  RATE_LIMIT_PRO: "100"
+  FRONTEND_URL: "https://neuralchat.example.com"
+  BACKEND_URL: "https://api.neuralchat.example.com"
+  VAULT_ENABLED: "true"
+  VAULT_ADDR: "http://vault.vault-system:8200"

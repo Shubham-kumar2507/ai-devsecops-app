@@ -1,0 +1,57 @@
+{
+  "dashboard": {
+    "title": "AI DevSecOps App — Dashboard",
+    "uid": "ai-devsecops-main",
+    "panels": [
+      {
+        "title": "HTTP Request Rate",
+        "type": "timeseries",
+        "datasource": "Prometheus",
+        "targets": [{ "expr": "rate(ai_app_http_requests_total[5m])", "legendFormat": "{{method}} {{path}}" }],
+        "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 }
+      },
+      {
+        "title": "Request Latency (p95)",
+        "type": "timeseries",
+        "datasource": "Prometheus",
+        "targets": [{ "expr": "histogram_quantile(0.95, rate(ai_app_http_request_duration_seconds_bucket[5m]))", "legendFormat": "p95" }],
+        "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 }
+      },
+      {
+        "title": "AI Token Usage",
+        "type": "stat",
+        "datasource": "Prometheus",
+        "targets": [{ "expr": "sum(ai_app_token_usage_total)", "legendFormat": "Total Tokens" }],
+        "gridPos": { "x": 0, "y": 8, "w": 6, "h": 4 }
+      },
+      {
+        "title": "AI Requests by Provider",
+        "type": "piechart",
+        "datasource": "Prometheus",
+        "targets": [{ "expr": "sum by (provider) (ai_app_ai_requests_total)", "legendFormat": "{{provider}}" }],
+        "gridPos": { "x": 6, "y": 8, "w": 6, "h": 4 }
+      },
+      {
+        "title": "Error Rate",
+        "type": "timeseries",
+        "datasource": "Prometheus",
+        "targets": [{ "expr": "rate(ai_app_http_requests_total{status=~\"5..\"}[5m])", "legendFormat": "5xx errors" }],
+        "gridPos": { "x": 12, "y": 8, "w": 12, "h": 4 }
+      },
+      {
+        "title": "Pod CPU Usage",
+        "type": "timeseries",
+        "datasource": "Prometheus",
+        "targets": [{ "expr": "rate(container_cpu_usage_seconds_total{namespace=\"ai-app\"}[5m])", "legendFormat": "{{pod}}" }],
+        "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 }
+      },
+      {
+        "title": "Pod Memory Usage",
+        "type": "timeseries",
+        "datasource": "Prometheus",
+        "targets": [{ "expr": "container_memory_working_set_bytes{namespace=\"ai-app\"}", "legendFormat": "{{pod}}" }],
+        "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 }
+      }
+    ]
+  }
+}
