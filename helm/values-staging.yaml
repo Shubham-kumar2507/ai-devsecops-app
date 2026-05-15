@@ -1,0 +1,49 @@
+# Staging overrides
+global:
+  environment: staging
+
+backend:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+  hpa:
+    enabled: false
+  canary:
+    enabled: false
+  env:
+    NODE_ENV: staging
+    RATE_LIMIT_FREE: "50"
+    RATE_LIMIT_PRO: "200"
+
+frontend:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+postgres:
+  storage: 5Gi
+
+ingress:
+  hosts:
+    - host: staging.neuralchat.example.com
+      paths:
+        - path: /
+          service: frontend
+          port: 3000
+        - path: /api
+          service: backend
+          port: 4000
+  tls:
+    - secretName: staging-neuralchat-tls
+      hosts:
+        - staging.neuralchat.example.com

@@ -1,0 +1,66 @@
+# Production overrides
+global:
+  environment: production
+
+backend:
+  replicaCount: 3
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  hpa:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 15
+    targetCPU: 65
+    targetMemory: 75
+  canary:
+    enabled: true
+    replicas: 1
+    weight: 10
+  env:
+    NODE_ENV: production
+    VAULT_ENABLED: "true"
+
+frontend:
+  replicaCount: 3
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+postgres:
+  storage: 50Gi
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+ingress:
+  annotations:
+    nginx.ingress.kubernetes.io/rate-limit: "200"
+  hosts:
+    - host: neuralchat.example.com
+      paths:
+        - path: /
+          service: frontend
+          port: 3000
+        - path: /api
+          service: backend
+          port: 4000
+  tls:
+    - secretName: neuralchat-tls
+      hosts:
+        - neuralchat.example.com
+
+networkPolicy:
+  enabled: true

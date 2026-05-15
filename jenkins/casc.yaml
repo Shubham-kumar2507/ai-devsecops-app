@@ -1,0 +1,180 @@
+# ═══════════════════════════════════════════════════════════════
+#  Jenkins Configuration as Code (JCasC)
+#  Auto-configures Jenkins on startup — no manual setup needed
+# ═══════════════════════════════════════════════════════════════
+
+jenkins:
+  systemMessage: "🤖 AI DevSecOps App — Jenkins CI/CD Server (Configured via JCasC)"
+  
+  numExecutors: 2
+  mode: NORMAL
+  
+  # ─── Security Realm ──────────────────────────────────────────
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "${JENKINS_ADMIN_USER:-admin}"
+          password: "${JENKINS_ADMIN_PASSWORD:-admin}"
+
+  # ─── Authorization ──────────────────────────────────────────
+  authorizationStrategy:
+    roleBased:
+      roles:
+        global:
+          - name: "admin"
+            permissions:
+              - "Overall/Administer"
+            entries:
+              - user: "${JENKINS_ADMIN_USER:-admin}"
+          - name: "developer"
+            permissions:
+              - "Overall/Read"
+              - "Job/Build"
+              - "Job/Read"
+              - "Job/Workspace"
+            entries:
+              - group: "developers"
+
+  # ─── Global Tools ──────────────────────────────────────────
+  tools:
+    nodejs:
+      installations:
+        - name: "NodeJS-22"
+          properties:
+            - installSource:
+                installers:
+                  - nodeJSInstaller:
+                      id: "22.0.0"
+                      npmPackages: ""
+
+  # ─── Cloud (Kubernetes Agent) ──────────────────────────────
+  clouds:
+    - kubernetes:
+        name: "kubernetes"
+        serverUrl: ""
+        namespace: "jenkins"
+        jenkinsUrl: "http://jenkins:8080"
+        jenkinsTunnel: "jenkins-agent:50000"
+        containerCap: 10
+        podLabels:
+          - key: "jenkins"
+            value: "agent"
+
+# ─── Credentials ─────────────────────────────────────────────
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - usernamePassword:
+              scope: GLOBAL
+              id: "docker-registry-creds"
+              username: "${DOCKER_REGISTRY_USER}"
+              password: "${DOCKER_REGISTRY_PASSWORD}"
+              description: "Docker Registry Credentials"
+          - string:
+              scope: GLOBAL
+              id: "docker-registry-url"
+              secret: "${DOCKER_REGISTRY_URL:-ghcr.io}"
+              description: "Docker Registry URL"
+          - string:
+              scope: GLOBAL
+              id: "sonarqube-url"
+              secret: "${SONARQUBE_URL:-http://sonarqube:9000}"
+              description: "SonarQube Server URL"
+          - string:
+              scope: GLOBAL
+              id: "sonarqube-token"
+              secret: "${SONARQUBE_TOKEN}"
+              description: "SonarQube Authentication Token"
+          - file:
+              scope: GLOBAL
+              id: "kubeconfig"
+              fileName: "kubeconfig"
+              secretBytes: "${KUBECONFIG_BASE64}"
+              description: "Kubernetes Config"
+          - string:
+              scope: GLOBAL
+              id: "slack-webhook-url"
+              secret: "${SLACK_WEBHOOK_URL}"
+              description: "Slack Webhook URL"
+          - usernamePassword:
+              scope: GLOBAL
+              id: "github-creds"
+              username: "${GITHUB_USER}"
+              password: "${GITHUB_TOKEN}"
+              description: "GitHub Credentials"
+
+# ─── Unclassified (SonarQube, Slack) ─────────────────────────
+unclassified:
+  # SonarQube Server
+  sonarGlobalConfiguration:
+    buildWrapperEnabled: true
+    installations:
+      - name: "SonarQube"
+        serverUrl: "${SONARQUBE_URL:-http://sonarqube:9000}"
+        credentialsId: "sonarqube-token"
+        triggers:
+          skipScmCause: false
+          skipUpstreamCause: false
+
+  # Slack Notifications
+  slackNotifier:
+    teamDomain: "${SLACK_TEAM_DOMAIN}"
+    tokenCredentialId: "slack-webhook-url"
+    room: "#deployments"
+    baseUrl: "${SLACK_WEBHOOK_URL}"
+
+  # Global Shared Libraries
+  globalLibraries:
+    libraries:
+      - name: "ai-devsecops-shared"
+        defaultVersion: "main"
+        retriever:
+          modernSCM:
+            scm:
+              git:
+                remote: "${GIT_URL:-https://github.com/Shubham-kumar2507/ai-devsecops-app.git}"
+                credentialsId: "github-creds"
+
+  # Theme
+  themeManager:
+    disableUserThemes: false
+    theme: "darkSystem"
+
+# ─── Jobs (Seed Job via Job DSL) ─────────────────────────────
+jobs:
+  - script: |
+      multibranchPipelineJob('ai-devsecops-app') {
+        displayName('🤖 AI DevSecOps App')
+        description('Full CI/CD pipeline for AI-Powered DevSecOps Application')
+        
+        branchSources {
+          github {
+            id('ai-devsecops-app')
+            scanCredentialsId('github-creds')
+            repoOwner('Shubham-kumar2507')
+            repository('ai-devsecops-app')
+            
+            buildForkPRMerge(true)
+            buildOriginBranch(true)
+            buildOriginBranchWithPR(false)
+          }
+        }
+        
+        orphanedItemStrategy {
+          discardOldItems {
+            numToKeep(10)
+          }
+        }
+        
+        triggers {
+          periodic(2)  // Scan every 2 minutes
+        }
+        
+        factory {
+          workflowBranchProjectFactory {
+            scriptPath('Jenkinsfile')
+          }
+        }
+      }

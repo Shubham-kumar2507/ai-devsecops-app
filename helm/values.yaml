@@ -1,0 +1,140 @@
+# ═══════════════════════════════════════════════════════════════
+#  Helm Default Values — AI DevSecOps App
+# ═══════════════════════════════════════════════════════════════
+
+global:
+  namespace: ai-app
+  environment: development
+
+# ─── Backend ─────────────────────────────────────────────────
+backend:
+  replicaCount: 2
+  image:
+    repository: ghcr.io/shubham-kumar2507/ai-devsecops-app-backend
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 4000
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  env:
+    NODE_ENV: production
+    PORT: "4000"
+    AI_PROVIDER: gemini
+    RATE_LIMIT_FREE: "20"
+    RATE_LIMIT_PRO: "100"
+    VAULT_ENABLED: "true"
+  hpa:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPU: 70
+    targetMemory: 80
+  healthcheck:
+    liveness:
+      path: /health/live
+      port: 4000
+      initialDelaySeconds: 15
+      periodSeconds: 20
+    readiness:
+      path: /health/ready
+      port: 4000
+      initialDelaySeconds: 5
+      periodSeconds: 10
+  canary:
+    enabled: false
+    replicas: 1
+    weight: 10
+
+# ─── Frontend ────────────────────────────────────────────────
+frontend:
+  replicaCount: 3
+  image:
+    repository: ghcr.io/shubham-kumar2507/ai-devsecops-app-frontend
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 3000
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+  env:
+    NEXT_PUBLIC_BACKEND_URL: http://backend:4000
+    NEXTAUTH_URL: https://neuralchat.example.com
+  healthcheck:
+    liveness:
+      path: /
+      port: 3000
+      initialDelaySeconds: 20
+      periodSeconds: 30
+    readiness:
+      path: /
+      port: 3000
+      initialDelaySeconds: 10
+      periodSeconds: 10
+
+# ─── PostgreSQL ──────────────────────────────────────────────
+postgres:
+  enabled: true
+  image: postgres:16-alpine
+  storage: 10Gi
+  env:
+    POSTGRES_DB: ai_devsecops
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: changeme-in-production
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+# ─── Redis ───────────────────────────────────────────────────
+redis:
+  enabled: true
+  image: redis:7-alpine
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+# ─── Ingress ─────────────────────────────────────────────────
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/rate-limit: "100"
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  hosts:
+    - host: neuralchat.example.com
+      paths:
+        - path: /
+          service: frontend
+          port: 3000
+        - path: /api
+          service: backend
+          port: 4000
+  tls:
+    - secretName: neuralchat-tls
+      hosts:
+        - neuralchat.example.com
+
+# ─── Network Policy ──────────────────────────────────────────
+networkPolicy:
+  enabled: true

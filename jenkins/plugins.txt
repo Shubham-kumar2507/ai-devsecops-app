@@ -1,0 +1,60 @@
+# Jenkins Plugin Dependencies
+# Install: jenkins-plugin-cli --plugin-file plugins.txt
+
+# Pipeline & Build
+workflow-aggregator:latest
+pipeline-stage-view:latest
+pipeline-graph-view:latest
+pipeline-build-step:latest
+
+# SCM & Git
+git:latest
+github:latest
+github-branch-source:latest
+
+# Docker
+docker-workflow:latest
+docker-plugin:latest
+
+# Kubernetes
+kubernetes:latest
+kubernetes-cli:latest
+
+# Code Quality & Security
+sonar:latest
+warnings-ng:latest
+
+# Test Reporting
+junit:latest
+cobertura:latest
+htmlpublisher:latest
+code-coverage-api:latest
+
+# Notifications
+slack:latest
+email-ext:latest
+mailer:latest
+
+# UI
+blueocean:latest
+dark-theme:latest
+ansicolor:latest
+timestamper:latest
+
+# Credentials & Secrets
+credentials:latest
+credentials-binding:latest
+hashicorp-vault-plugin:latest
+
+# Build Tools
+nodejs:latest
+ws-cleanup:latest
+build-timeout:latest
+
+# Authorization
+matrix-auth:latest
+role-strategy:latest
+
+# Configuration as Code
+configuration-as-code:latest
+job-dsl:latest

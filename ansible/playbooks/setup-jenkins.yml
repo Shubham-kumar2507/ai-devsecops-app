@@ -1,0 +1,156 @@
+# ═══════════════════════════════════════════════════════════════
+#  Ansible Playbook: Setup Jenkins CI/CD Server
+#  Installs Docker, Jenkins, and configures the pipeline
+# ═══════════════════════════════════════════════════════════════
+---
+- name: Setup Jenkins CI/CD Server
+  hosts: jenkins
+  become: true
+  vars:
+    jenkins_home: /var/lib/jenkins
+    jenkins_port: 8080
+    docker_compose_version: "2.24.0"
+
+  pre_tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install prerequisites
+      apt:
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - curl
+          - gnupg
+          - lsb-release
+          - software-properties-common
+          - python3-pip
+          - unzip
+          - jq
+          - git
+        state: present
+
+  roles:
+    - docker
+
+  tasks:
+    # ─── Install Java (Jenkins dependency) ────────────────────
+    - name: Install OpenJDK 17
+      apt:
+        name: openjdk-17-jdk
+        state: present
+
+    # ─── Install Jenkins ──────────────────────────────────────
+    - name: Add Jenkins GPG key
+      apt_key:
+        url: https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key
+        state: present
+
+    - name: Add Jenkins repository
+      apt_repository:
+        repo: "deb https://pkg.jenkins.io/debian-stable binary/"
+        state: present
+        filename: jenkins
+
+    - name: Install Jenkins
+      apt:
+        name: jenkins
+        state: present
+      notify: restart jenkins
+
+    - name: Add jenkins user to docker group
+      user:
+        name: jenkins
+        groups: docker
+        append: yes
+      notify: restart jenkins
+
+    # ─── Install kubectl ──────────────────────────────────────
+    - name: Install kubectl
+      get_url:
+        url: "https://dl.k8s.io/release/v1.31.0/bin/linux/amd64/kubectl"
+        dest: /usr/local/bin/kubectl
+        mode: '0755'
+
+    # ─── Install Helm ─────────────────────────────────────────
+    - name: Install Helm
+      shell: curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+      args:
+        creates: /usr/local/bin/helm
+
+    # ─── Install Trivy ────────────────────────────────────────
+    - name: Install Trivy
+      shell: |
+        curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+      args:
+        creates: /usr/local/bin/trivy
+
+    # ─── Install Node.js 22 ──────────────────────────────────
+    - name: Add NodeSource repository
+      shell: curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+      args:
+        creates: /etc/apt/sources.list.d/nodesource.list
+
+    - name: Install Node.js
+      apt:
+        name: nodejs
+        state: present
+
+    # ─── Configure Jenkins ────────────────────────────────────
+    - name: Set Jenkins port
+      lineinfile:
+        path: /etc/default/jenkins
+        regexp: '^HTTP_PORT='
+        line: "HTTP_PORT={{ jenkins_port }}"
+      notify: restart jenkins
+
+    - name: Create Jenkins CasC directory
+      file:
+        path: "{{ jenkins_home }}/casc"
+        state: directory
+        owner: jenkins
+        group: jenkins
+
+    - name: Copy JCasC configuration
+      copy:
+        src: ../../jenkins/casc.yaml
+        dest: "{{ jenkins_home }}/casc/casc.yaml"
+        owner: jenkins
+        group: jenkins
+      notify: restart jenkins
+
+    - name: Set CASC environment variable
+      lineinfile:
+        path: /etc/default/jenkins
+        regexp: '^CASC_JENKINS_CONFIG='
+        line: "CASC_JENKINS_CONFIG={{ jenkins_home }}/casc"
+        insertafter: EOF
+      notify: restart jenkins
+
+    # ─── Firewall ─────────────────────────────────────────────
+    - name: Allow Jenkins port through UFW
+      ufw:
+        rule: allow
+        port: "{{ jenkins_port }}"
+        proto: tcp
+
+    - name: Allow Jenkins agent port
+      ufw:
+        rule: allow
+        port: "50000"
+        proto: tcp
+
+    # ─── Start Jenkins ────────────────────────────────────────
+    - name: Ensure Jenkins is started and enabled
+      systemd:
+        name: jenkins
+        state: started
+        enabled: yes
+
+  handlers:
+    - name: restart jenkins
+      systemd:
+        name: jenkins
+        state: restarted

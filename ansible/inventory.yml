@@ -1,0 +1,33 @@
+# ═══════════════════════════════════════════════════════════════
+#  Ansible Inventory — AI DevSecOps Infrastructure
+# ═══════════════════════════════════════════════════════════════
+
+all:
+  vars:
+    ansible_user: ubuntu
+    ansible_ssh_private_key_file: ~/.ssh/ai-devsecops-key.pem
+    ansible_python_interpreter: /usr/bin/python3
+
+  children:
+    jenkins:
+      hosts:
+        jenkins-master:
+          ansible_host: "{{ jenkins_master_ip }}"
+          jenkins_admin_user: admin
+          jenkins_admin_password: "{{ vault_jenkins_password }}"
+          jenkins_http_port: 8080
+
+    monitoring:
+      hosts:
+        monitoring-server:
+          ansible_host: "{{ monitoring_server_ip }}"
+          prometheus_port: 9090
+          grafana_port: 3001
+          loki_port: 3100
+
+    app_servers:
+      hosts:
+        app-server-1:
+          ansible_host: "{{ app_server_1_ip }}"
+        app-server-2:
+          ansible_host: "{{ app_server_2_ip }}"

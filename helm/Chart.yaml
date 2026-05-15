@@ -1,0 +1,18 @@
+apiVersion: v2
+name: ai-devsecops-app
+description: AI-Powered Fullstack App with DevSecOps Pipeline
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - ai
+  - devsecops
+  - nextjs
+  - nodejs
+  - kubernetes
+maintainers:
+  - name: Shubham Kumar
+    url: https://github.com/Shubham-kumar2507
+home: https://github.com/Shubham-kumar2507/ai-devsecops-app
+sources:
+  - https://github.com/Shubham-kumar2507/ai-devsecops-app

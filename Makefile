@@ -10,6 +10,16 @@ dev-frontend:
 dev-backend:
 	cd backend && npm run dev
 
+# ─── DevOps Stack (Jenkins + SonarQube) ──────────────────────
+dev-devops:
+	docker-compose --profile devops up --build
+
+dev-jenkins:
+	docker-compose --profile devops up jenkins --build
+
+dev-sonar:
+	docker-compose --profile devops up sonarqube --build
+
 # ─── Install ─────────────────────────────────────────────────
 install:
 	cd frontend && npm ci
@@ -62,6 +72,26 @@ security-scan:
 	docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image ai-app-frontend
 	docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image ai-app-backend
 
+trivy-fs:
+	docker run --rm -v $(PWD):/src aquasec/trivy fs --scanners secret,vuln /src
+
+# ─── Helm ────────────────────────────────────────────────────
+helm-lint:
+	helm lint ./helm
+
+helm-template:
+	helm template ai-devsecops ./helm --values ./helm/values.yaml
+
+helm-deploy-staging:
+	helm upgrade --install ai-devsecops-stg ./helm \
+		--namespace ai-app-staging --create-namespace \
+		--values ./helm/values-staging.yaml --wait
+
+helm-deploy-prod:
+	helm upgrade --install ai-devsecops ./helm \
+		--namespace ai-app --create-namespace \
+		--values ./helm/values-production.yaml --wait
+
 # ─── Kubernetes ──────────────────────────────────────────────
 k8s-apply:
 	kubectl apply -f k8s/
@@ -69,7 +99,28 @@ k8s-apply:
 k8s-delete:
 	kubectl delete -f k8s/
 
+k8s-status:
+	kubectl get all -n ai-app
+
+# ─── Ansible ─────────────────────────────────────────────────
+ansible-jenkins:
+	ansible-playbook -i ansible/inventory.yml ansible/playbooks/setup-jenkins.yml
+
+ansible-monitoring:
+	ansible-playbook -i ansible/inventory.yml ansible/playbooks/setup-monitoring.yml
+
+# ─── Scripts ─────────────────────────────────────────────────
+deploy:
+	bash scripts/deploy.sh
+
+health-check:
+	bash scripts/health-check.sh
+
+rollback:
+	bash scripts/rollback.sh
+
 # ─── Clean ───────────────────────────────────────────────────
 clean:
 	rm -rf frontend/.next frontend/node_modules
 	rm -rf backend/dist backend/node_modules
+	docker-compose down -v --rmi local 2>/dev/null || true

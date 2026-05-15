@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "ai-devsecops.frontend.labels" . | nindent 4 }}
+    track: stable
+spec:
+  replicas: {{ .Values.frontend.replicaCount }}
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+        track: stable
+    spec:
+      containers:
+        - name: frontend
+          image: "{{ .Values.frontend.image.repository }}:{{ .Values.frontend.image.tag }}"
+          imagePullPolicy: {{ .Values.frontend.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.frontend.service.port }}
+          {{- range $key, $val := .Values.frontend.env }}
+          env:
+            - name: {{ $key }}
+              value: {{ $val | quote }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.frontend.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.frontend.healthcheck.liveness.path }}
+              port: {{ .Values.frontend.healthcheck.liveness.port }}
+            initialDelaySeconds: {{ .Values.frontend.healthcheck.liveness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.frontend.healthcheck.liveness.periodSeconds }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.frontend.healthcheck.readiness.path }}
+              port: {{ .Values.frontend.healthcheck.readiness.port }}
+            initialDelaySeconds: {{ .Values.frontend.healthcheck.readiness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.frontend.healthcheck.readiness.periodSeconds }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "ai-devsecops.frontend.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.frontend.service.type }}
+  ports:
+    - port: {{ .Values.frontend.service.port }}
+      targetPort: {{ .Values.frontend.service.port }}
+      protocol: TCP
+  selector:
+    app: frontend

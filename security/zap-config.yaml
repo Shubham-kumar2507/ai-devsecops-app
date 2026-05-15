@@ -1,0 +1,98 @@
+# ═══════════════════════════════════════════════════════════════
+#  OWASP ZAP Automation Framework Configuration
+#  API Security Scan for AI DevSecOps Backend
+# ═══════════════════════════════════════════════════════════════
+
+env:
+  contexts:
+    - name: "AI DevSecOps API"
+      urls:
+        - "http://backend.ai-app-staging.svc.cluster.local:4000"
+      includePaths:
+        - "http://backend.ai-app-staging.svc.cluster.local:4000/.*"
+      excludePaths:
+        - ".*\\.js$"
+        - ".*\\.css$"
+        - ".*\\.png$"
+        - ".*\\.ico$"
+      authentication:
+        method: "json"
+        parameters:
+          loginPageUrl: "http://backend.ai-app-staging.svc.cluster.local:4000/api/auth/login"
+          loginRequestUrl: "http://backend.ai-app-staging.svc.cluster.local:4000/api/auth/login"
+          loginRequestBody: '{"email":"{%username%}","password":"{%password%}"}'
+        verification:
+          method: "response"
+          loggedInRegex: "accessToken"
+
+  parameters:
+    failOnError: false
+    failOnWarning: false
+    progressToStdout: true
+
+jobs:
+  # ─── Passive Scan (observe responses) ──────────────────────
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+      scanOnlyInScope: true
+      maxBodySizeInBytesToScan: 10000
+
+  # ─── Spider (discover endpoints) ──────────────────────────
+  - type: spider
+    parameters:
+      context: "AI DevSecOps API"
+      maxDuration: 5
+      maxDepth: 5
+      maxChildren: 10
+
+  # ─── Active Scan (attack endpoints) ───────────────────────
+  - type: activeScan
+    parameters:
+      context: "AI DevSecOps API"
+      maxRuleDurationInMins: 5
+      maxScanDurationInMins: 30
+      policy: "API-Scan-Policy"
+
+    policyDefinition:
+      defaultStrength: "medium"
+      defaultThreshold: "medium"
+      rules:
+        # SQL Injection
+        - id: 40018
+          strength: "high"
+          threshold: "low"
+        # Cross-Site Scripting (XSS)
+        - id: 40012
+          strength: "high"
+          threshold: "low"
+        # Path Traversal
+        - id: 6
+          strength: "high"
+          threshold: "low"
+        # Remote OS Command Injection
+        - id: 90020
+          strength: "high"
+          threshold: "low"
+        # Server-Side Request Forgery
+        - id: 40046
+          strength: "high"
+          threshold: "low"
+
+  # ─── Generate Reports ─────────────────────────────────────
+  - type: report
+    parameters:
+      template: "traditional-html"
+      reportDir: "/zap/reports"
+      reportFile: "zap-report.html"
+    risks:
+      - high
+      - medium
+      - low
+      - info
+
+  - type: report
+    parameters:
+      template: "traditional-json"
+      reportDir: "/zap/reports"
+      reportFile: "zap-report.json"
