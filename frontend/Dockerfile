@@ -1,11 +1,11 @@
 # ─── Stage 1: Dependencies ───────────────────────────────────
-FROM node:22-alpine AS deps
+FROM node:25-alpine AS deps
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci && npm cache clean --force
 
 # ─── Stage 2: Development ───────────────────────────────────
-FROM node:22-alpine AS development
+FROM node:25-alpine AS development
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -14,7 +14,7 @@ EXPOSE 3000
 CMD ["npm", "run", "dev"]
 
 # ─── Stage 3: Builder ───────────────────────────────────────
-FROM node:22-alpine AS builder
+FROM node:25-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -22,7 +22,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 # ─── Stage 4: Production ────────────────────────────────────
-FROM node:22-alpine AS production
+FROM node:25-alpine AS production
 RUN addgroup -g 1001 -S nodejs && adduser -S nextjs -u 1001 -G nodejs
 WORKDIR /app
 
