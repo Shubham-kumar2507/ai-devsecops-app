@@ -19,7 +19,7 @@ def test_dashboard_renders_clickable_llm_repair_details(tmp_path, monkeypatch):
         database_url,
         run_id=run_id,
         external_id="repair-42",
-        model="openai/gpt-oss-20b",
+        model="gemini-3.5-flash-lite",
         outcome="repaired",
         validation_error="title must not be blank",
         repaired_fields=["title", "company"],
@@ -33,4 +33,4 @@ def test_dashboard_renders_clickable_llm_repair_details(tmp_path, monkeypatch):
     assert 'aria-haspopup="dialog"' in response.text
     assert "LLM repair details" in response.text
     assert "title must not be blank" in response.text
-    assert "openai/gpt-oss-20b" in response.text
+    assert "gemini-3.5-flash-lite" in response.text

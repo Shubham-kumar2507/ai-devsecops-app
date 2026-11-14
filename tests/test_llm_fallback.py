@@ -14,9 +14,9 @@ def _make_fallback(enabled=True, max_calls=5):
     return LLMFallback(enabled=enabled, model="test-model", max_calls=max_calls)
 
 
-def test_default_model_is_available_on_current_groq_accounts(monkeypatch):
+def test_default_model_is_gemini_flash_lite(monkeypatch):
     monkeypatch.delenv("LLM_FALLBACK_MODEL", raising=False)
-    assert LLMFallback.from_environment().model == "openai/gpt-oss-20b"
+    assert LLMFallback.from_environment().model == "gemini-3.5-flash-lite"
 
 
 # ──────────────────────────────────────────────
@@ -40,7 +40,7 @@ def test_repair_returns_none_when_cap_reached():
 
 def test_repair_returns_none_without_api_key():
     fb = _make_fallback()
-    with patch.dict("os.environ", {"GROQ_API_KEY": ""}, clear=False):
+    with patch.dict("os.environ", {"GEMINI_API_KEY": ""}, clear=False):
         result = asyncio.run(fb.repair({"title": ""}, "validation error"))
     assert result is None
     assert fb.calls_used == 0
@@ -52,19 +52,18 @@ def test_repair_returns_none_without_api_key():
 
 def test_repair_returns_extracted_fields_on_success():
     fb = _make_fallback()
-    mock_response = MagicMock()
-    mock_response.choices = [MagicMock()]
-    mock_response.choices[0].message.content = json.dumps({
+    mock_interaction = MagicMock()
+    mock_interaction.output_text = json.dumps({
         "title": "AI Engineer",
         "company": "Acme Labs",
     })
-    mock_response.usage = MagicMock(prompt_tokens=100, completion_tokens=20, total_tokens=120)
+    mock_interaction.usage = MagicMock(input_tokens=100, output_tokens=20, total_tokens=120)
 
-    with patch.dict("os.environ", {"GROQ_API_KEY": "test-key"}, clear=False):
-        with patch("src.llm_fallback.Groq") as MockGroq:
+    with patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"}, clear=False):
+        with patch("src.llm_fallback.genai.Client") as MockClient:
             mock_client = MagicMock()
-            mock_client.chat.completions.create.return_value = mock_response
-            MockGroq.return_value = mock_client
+            mock_client.interactions.create.return_value = mock_interaction
+            MockClient.return_value = mock_client
 
             result = asyncio.run(fb.repair({"title": "", "company": ""}, "title must not be blank"))
 
@@ -72,6 +71,11 @@ def test_repair_returns_extracted_fields_on_success():
     assert result["title"] == "AI Engineer"
     assert result["company"] == "Acme Labs"
     assert fb.calls_used == 1
+    MockClient.assert_called_once_with(api_key="test-key")
+    request = mock_client.interactions.create.call_args.kwargs
+    assert request["model"] == "test-model"
+    assert request["response_format"]["mime_type"] == "application/json"
+    assert "url" in request["response_format"]["schema"]["required"]
 
 
 # ──────────────────────────────────────────────
@@ -81,11 +85,11 @@ def test_repair_returns_extracted_fields_on_success():
 def test_repair_returns_none_on_api_error():
     fb = _make_fallback()
 
-    with patch.dict("os.environ", {"GROQ_API_KEY": "test-key"}, clear=False):
-        with patch("src.llm_fallback.Groq") as MockGroq:
+    with patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"}, clear=False):
+        with patch("src.llm_fallback.genai.Client") as MockClient:
             mock_client = MagicMock()
-            mock_client.chat.completions.create.side_effect = Exception("API rate limit")
-            MockGroq.return_value = mock_client
+            mock_client.interactions.create.side_effect = Exception("API rate limit")
+            MockClient.return_value = mock_client
 
             result = asyncio.run(fb.repair({"title": ""}, "error"))
 
@@ -99,16 +103,15 @@ def test_repair_returns_none_on_api_error():
 
 def test_repair_respects_cap_across_calls():
     fb = _make_fallback(max_calls=1)
-    mock_response = MagicMock()
-    mock_response.choices = [MagicMock()]
-    mock_response.choices[0].message.content = json.dumps({"title": "X"})
-    mock_response.usage = MagicMock(prompt_tokens=10, completion_tokens=5, total_tokens=15)
+    mock_interaction = MagicMock()
+    mock_interaction.output_text = json.dumps({"title": "X"})
+    mock_interaction.usage = MagicMock(input_tokens=10, output_tokens=5, total_tokens=15)
 
-    with patch.dict("os.environ", {"GROQ_API_KEY": "test-key"}, clear=False):
-        with patch("src.llm_fallback.Groq") as MockGroq:
+    with patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"}, clear=False):
+        with patch("src.llm_fallback.genai.Client") as MockClient:
             mock_client = MagicMock()
-            mock_client.chat.completions.create.return_value = mock_response
-            MockGroq.return_value = mock_client
+            mock_client.interactions.create.return_value = mock_interaction
+            MockClient.return_value = mock_client
 
             # First call succeeds
             result1 = asyncio.run(fb.repair({"title": ""}, "error"))

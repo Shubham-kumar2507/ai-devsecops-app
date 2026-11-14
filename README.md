@@ -71,12 +71,12 @@ Disabled by default. To enable:
 
 ```env
 LLM_FALLBACK_ENABLED=true
-GROQ_API_KEY=your_rotated_key_here
-LLM_FALLBACK_MODEL=openai/gpt-oss-20b
+GEMINI_API_KEY=your_gemini_api_key
+LLM_FALLBACK_MODEL=gemini-3.5-flash-lite
 LLM_FALLBACK_MAX_CALLS=5
 ```
 
-The fallback fires **only** for records that Pydantic rejected. It's capped at 5 calls per run by default, and its output must pass the exact same validation. Logs include invocation count, latency, and token usage so the cost/latency trade-off is visible, not hidden.
+Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey). Keep it in the environment where `python -m src.pipeline` runs (for local runs, use `.env`); never commit it. Adding the key to Vercel alone does not enable the fallback because Vercel serves the dashboard but does not run the ingestion pipeline automatically. The fallback fires **only** for records that Pydantic rejected. It's capped at 5 calls per run by default, and its output must pass the exact same validation. Logs include invocation count, latency, and token usage so the cost/latency trade-off is visible, not hidden.
 
 ### Demonstrate the fallback
 
@@ -86,7 +86,7 @@ For a presentation, set this additional flag in your local `.env`:
 DEMO_INJECT_INVALID_RECORD=true
 ```
 
-The real RemoteOK payload remains untouched. After parsing, the pipeline adds one labelled fixture with a missing title and company but an explicit description containing both. This forces one Pydantic failure and, when the Groq fallback is enabled, one capped LLM repair attempt. Set the flag back to `false` after the demo.
+The real RemoteOK payload remains untouched. After parsing, the pipeline adds one labelled fixture with a missing title and company but an explicit description containing both. This forces one Pydantic failure and, when the Gemini fallback is enabled, one capped LLM repair attempt. Set the flag back to `false` after the demo.
 
 ## Enrichment
 

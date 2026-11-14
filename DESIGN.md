@@ -6,7 +6,7 @@
 
 **Differentiators:**
 
-1. **LLM fallback parser (Phase 3):** When deterministic Pydantic validation rejects a record, the pipeline optionally invokes Groq's `openai/gpt-oss-20b` model to extract the same normalized schema from the raw data. This is the direct, demonstrable answer to "what keeps the pipeline running when markup changes?"
+1. **LLM fallback parser (Phase 3):** When deterministic Pydantic validation rejects a record, the pipeline optionally invokes Google's Gemini API to extract the same normalized schema from the raw data. This is the direct, demonstrable answer to "what keeps the pipeline running when markup changes?"
 2. **Deterministic enrichment layer:** Every validated listing is enriched with extracted skills, inferred seniority level, and work model classification (remote/hybrid/onsite) — all deterministic, zero-cost regex patterns. This is the optional stretch goal realized.
 3. **Thin proof-of-life dashboard (Phase 4):** A FastAPI + Jinja2 page that reads from the same SQLite database used by the pipeline, showing last-run status, streak, stored/invalid counts, LLM repair audit log, enrichment data, and the newest listings.
 
@@ -162,13 +162,13 @@ RemoteOK JSON API
 
 ### 4.1 When it triggers
 
-The Groq LLM fallback is **not** a per-listing enrichment path. It is:
+The Gemini LLM fallback is **not** a per-listing enrichment path. It is:
 - **Disabled by default** (`LLM_FALLBACK_ENABLED=false`)
 - Triggered **only after** Pydantic `ValidationError` on a specific record
 - **Capped per run** at `LLM_FALLBACK_MAX_CALLS` (default: 5)
 - Applied to the **minimum useful context**: one truncated raw record + the validation error message
 
-The fallback uses Groq JSON mode. The prompt restricts the allowed normalized field names, and the returned object is still re-validated by Pydantic before it can be stored. `GROQ_API_KEY` is environment-only and is never committed.
+The fallback uses Gemini structured JSON output. The prompt restricts the allowed normalized field names, and the returned object is still re-validated by Pydantic before it can be stored. `GEMINI_API_KEY` is environment-only and is never committed.
 
 ### 4.2 Cost/latency trade-off
 
@@ -188,7 +188,7 @@ Instead of a theoretical answer, this is a **real, demonstrable mechanism**: the
 
 ### Demo fixture
 
-`DEMO_INJECT_INVALID_RECORD=true` is a presentation-only toggle. It appends one clearly labelled, intentionally incomplete normalized record after the real RemoteOK response has been parsed; the API response itself is never altered. The fixture fails deterministic validation because title and company are blank but includes those values in its raw description, visibly exercising exactly one Groq fallback attempt. The toggle defaults to `false` and should remain off in normal runs.
+`DEMO_INJECT_INVALID_RECORD=true` is a presentation-only toggle. It appends one clearly labelled, intentionally incomplete normalized record after the real RemoteOK response has been parsed; the API response itself is never altered. The fixture fails deterministic validation because title and company are blank but includes those values in its raw description, visibly exercising exactly one Gemini fallback attempt. The toggle defaults to `false` and should remain off in normal runs.
 
 ---
 
